@@ -65,7 +65,7 @@ input[type=text],input[type=tel],textarea{width:100%;font-size:16px;padding:12px
 <script src="mqtt.min.js"></script>
 <script>(async()=>{
 const SOLO=true,HOME="",enc=new TextEncoder,dec=new TextDecoder;
-let K=(location.hash.match(/k=([a-z0-9]{24})/)||[])[1];try{K?localStorage.setItem("tt_cle",K):K=localStorage.getItem("tt_cle")}catch{}
+const ESSAI=(location.hash.match(/essai([0-9])/)||[])[1],PX=ESSAI?"te"+ESSAI+"_":"tt_";let K=(location.hash.match(/k=([a-z0-9]{24})/)||[])[1];try{K?localStorage.setItem("tt_cle",K):K=localStorage.getItem("tt_cle")}catch{}
 const stop=(a,b)=>{document.getElementById("view").innerHTML=`<section><h2>${a}</h2><h2 lang="km" style="margin-top:14px">${b}</h2></section>`};
 if(!K)return stop("Ouvrez le lien complet reçu dans la conversation familiale.","សូមបើកតំណពេញលេញដែលបានទទួលក្នុងការសន្ទនាគ្រួសារ។");
 const sha=async x=>new Uint8Array(await crypto.subtle.digest("SHA-256",enc.encode(x))),AK=await crypto.subtle.importKey("raw",await sha("cle:"+K),"AES-GCM",false,["encrypt","decrypt"]);
@@ -74,7 +74,7 @@ const seal=async x=>{const iv=crypto.getRandomValues(new Uint8Array(12)),c=new U
 let G;try{G=JSON.parse(await open_(new Uint8Array(await(await fetch("contenu.bin")).arrayBuffer())))}catch{return stop("Lien incomplet ou réseau absent. Rouvrez le lien reçu.","តំណមិនពេញលេញ ឬគ្មានអ៊ីនធឺណិត។ សូមបើកតំណម្ដងទៀត។")}
 const{PLACES,BONUS,SECRET,CHESTS,U,RULES}=G;
 const $=i=>document.getElementById(i),esc=s=>String(s??"").replace(/[&<>"']/g,c=>"&#"+c.charCodeAt()+";");
-const LS={get(k,d){try{const v=localStorage.getItem("tt_"+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{v===undefined?localStorage.removeItem("tt_"+k):localStorage.setItem("tt_"+k,JSON.stringify(v))}catch{}}};
+const LS={get(k,d){try{const v=localStorage.getItem(PX+k);return v==null?d:JSON.parse(v)}catch{return d}},set(k,v){try{v===undefined?localStorage.removeItem(PX+k):localStorage.setItem(PX+k,JSON.stringify(v))}catch{}}};
 const PL={dragon:["Dragon","នាគ"],kylin:["Licorne","គីលីន"],tortue:["Tortue","អណ្ដើក"],phenix:["Phénix","ហង្ស"]},IDS=Object.keys(PL);
 let lang=LS.get("lang","fr"),me=LS.get("me",null),tab="play",mode="load",db=null,assets=null,cur=null;
 const now=()=>new Date(),iso=(d=now())=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -97,20 +97,29 @@ const st=k=>{const o={...SV[k]};for(const p in PD){const[a,b]=p.split("/");if(a=
 function write(path,data){PD[path]=data;LS.set("pending",PD);render();flush()}
 let LW=LS.get("lww",{}),pt0;const DEV=LS.get("dev",null)||Math.random().toString(36).slice(2,8);LS.set("dev",DEV);
 const okp=p=>/^(players|claims|votes)\/[\w-]{1,40}$/.test(p),build=()=>{for(const k in SV)SV[k]={};for(const p in LW){const[a,b]=p.split("/");if(LW[p].v&&SV[a])SV[a][b]=LW[p].v}};build();
-async function flush(){const ks=Object.keys(PD);if(ks.length){for(const p of ks)LW[p]={v:PD[p],t:Math.max(Date.now(),(LW[p]?.t||0)+1)};PD={};LS.set("pending",PD);LS.set("lww",LW);build();publish()}}
+async function flush(){const ks=Object.keys(PD);if(ks.length){for(const p of ks)LW[p]={v:PD[p],t:Math.max(Date.now(),(LW[p]?.t||0)+1)};const o=LS.get("out",{});ks.forEach(p=>o[p]=1);LS.set("out",o);PD={};LS.set("pending",PD);LS.set("lww",LW);build();publish();post()}}
 const clean=v=>{if(v===null)return null;if(typeof v!="object"||Array.isArray(v))return;const o={};for(const k in v)if(["string","number"].includes(typeof v[k])&&k.length<4)o[k]=typeof v[k]=="string"?v[k].slice(0,600):v[k];else if(k=="name")o.name=String(v[k]).slice(0,24);return o};
 function merge(m){let ch=false;for(const p in m){const e=m[p];if(!okp(p)||!e||typeof e.t!="number"||e.t>Date.now()+36e5||(LW[p]&&LW[p].t>=e.t))continue;const v=clean(e.v);if(v===undefined)continue;LW[p]={v,t:e.t};ch=true}
  if(!ch)return;LS.set("lww",LW);build();const mn=LS.get("pseudo",null);
  if(me&&mn&&SV.players[me]&&SV.players[me].name!=mn&&SV.players[me].dv!=DEV&&LS.get("fresh",0)>Date.now()-6e4){const old=me,n=IDS.find(p=>!SV.players[p]);if(n){me=n;LS.set("me",n);write("players/"+n,{name:mn,dv:DEV});for(const k in SV.claims){const c=SV.claims[k];if(c.p==old&&c.dv==DEV){write("claims/"+k,null);write("claims/"+n+k.slice(old.length),{...c,p:n,by:n})}}}}
  render();if($("dlg").open&&$("pf")&&!$("ps").value)who()}
 // relais publics de messages : tout y passe chiffré, chaque téléphone garde et republie l'état complet
-const RE=window.RELAIS||["wss://mqtt.eclipseprojects.io/mqtt","wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"],CL=[],HX=[...await sha("salon:"+K)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,32),TP="tortue/"+HX+"/";
-let first=0;const live=()=>CL.some(c=>c.connected),seen=()=>{const m=live()?"on":"off";if(m!=mode){mode=m;render()}};
+const RE=window.RELAIS||["wss://mqtt.eclipseprojects.io/mqtt","wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"],CL=[],HX=[...await sha((ESSAI?"essai:":"salon:")+K)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,32),TP="tortue/"+HX+"/";
+let first=0,ntok=false,es,ntb=false;
+// seconde voie, en HTTPS simple : seuls les changements de ce téléphone y passent, chiffrés, par paquets de moins de 4 ko
+const NT=(window.NTFY||"https://ntfy.sh/")+"tortue"+HX,b64=u=>btoa(String.fromCharCode(...u)),u64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt());
+async function post(){if(ntb)return;ntb=true;try{for(;;){const o=LS.get("out",{}),m={};let n=0;for(const p in o){if(!LW[p])continue;const z=enc.encode(JSON.stringify(LW[p])).length+p.length+8;if(n&&n+z>2700)break;m[p]=LW[p];n+=z;if(n>2700)break}
+ const ks=Object.keys(m);if(!ks.length){LS.set("out",{});break}
+ const x=await fetch(NT,{method:"POST",body:b64(await seal(JSON.stringify(m)))});if(!x.ok&&x.status!=413)throw 0;const q=LS.get("out",{});ks.forEach(p=>{if(LW[p].t==m[p].t)delete q[p]});LS.set("out",q);await new Promise(r=>setTimeout(r,700))}}catch{setTimeout(post,20000)}ntb=false}
+function listen(){try{es=new EventSource(NT+"/sse?since="+(LS.get("nts",0)||"12h"));es.onopen=()=>{ntok=true;first=first||Date.now();seen()};
+ es.onmessage=async e=>{try{const d=JSON.parse(e.data);if(d.event&&d.event!="message")return;merge(JSON.parse(await open_(u64(d.message))));if(d.time)LS.set("nts",d.time-60)}catch{}};
+ es.onerror=()=>{ntok=false;seen();if(es.readyState==2)setTimeout(listen,6000)}}catch{}}
+const live=()=>ntok||CL.some(c=>c.connected),seen=()=>{const m=live()?"on":"off";if(m!=mode){mode=m;render()}};
 function publish(){clearTimeout(pt0);pt0=setTimeout(async()=>{if(!Object.keys(LW).length)return;const b=await seal(JSON.stringify(LW));CL.forEach(c=>c.connected&&c.publish(TP+DEV,b,{retain:true,qos:1}))},400)}
-function connect(){RE.forEach(u=>{try{const c=mqtt.connect(u,{clientId:"tortue_"+DEV+Math.random().toString(36).slice(2,8),reconnectPeriod:4000,connectTimeout:12000,keepalive:40,clean:true});CL.push(c);
+function connect(){listen();if(LS.get("rs",0)!=iso()){const o=LS.get("out",{});for(const p in LW)if(LW[p].v&&(LW[p].v.dv==DEV||LW[p].v.by==me))o[p]=1;LS.set("out",o);LS.set("rs",iso())}post();RE.forEach(u=>{try{const c=mqtt.connect(u,{clientId:"tortue_"+DEV+Math.random().toString(36).slice(2,8),reconnectPeriod:4000,connectTimeout:12000,keepalive:40,clean:true});CL.push(c);
  c.on("connect",()=>{c.subscribe(TP+"+",{qos:1},()=>{first=first||Date.now();seen();publish()})});c.on("close",seen);c.on("error",()=>{});
  c.on("message",async(t,b)=>{if(t==TP+DEV||b.length>4e5)return;try{merge(JSON.parse(await open_(new Uint8Array(b))))}catch{}})}catch{}})}
-addEventListener("online",()=>CL.forEach(c=>c.connected||c.reconnect()));document.addEventListener("visibilitychange",()=>{if(!document.hidden)CL.forEach(c=>c.connected||c.reconnect())});
+addEventListener("online",()=>{post();CL.forEach(c=>c.connected||c.reconnect())});document.addEventListener("visibilitychange",()=>{if(!document.hidden)CL.forEach(c=>c.connected||c.reconnect())});
 // scores
 const pt=(c,d)=>d.t=="q"?Math.max(4,10-2*(+c.w||0)-(c.h?2:0)):PT[d.t]||0;
 function scores(){const r={};IDS.forEach(p=>r[p]={q:0,m:0,f:0,b:0,v:0,t:0,bd:{}});
