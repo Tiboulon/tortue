@@ -104,7 +104,7 @@ function merge(m){let ch=false;for(const p in m){const e=m[p];if(!okp(p)||!e||ty
  if(me&&mn&&SV.players[me]&&SV.players[me].name!=mn&&SV.players[me].dv!=DEV&&LS.get("fresh",0)>Date.now()-6e4){const old=me,n=IDS.find(p=>!SV.players[p]);if(n){me=n;LS.set("me",n);write("players/"+n,{name:mn,dv:DEV});for(const k in SV.claims){const c=SV.claims[k];if(c.p==old&&c.dv==DEV){write("claims/"+k,null);write("claims/"+n+k.slice(old.length),{...c,p:n,by:n})}}}}
  render();if($("dlg").open&&$("pf")&&!$("ps").value)who()}
 // relais publics de messages : tout y passe chiffré, chaque téléphone garde et republie l'état complet
-const RE=window.RELAIS||["wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"],CL=[],HX=[...await sha("salon:"+K)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,32),TP="tortue/"+HX+"/";
+const RE=window.RELAIS||["wss://mqtt.eclipseprojects.io/mqtt","wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"],CL=[],HX=[...await sha("salon:"+K)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,32),TP="tortue/"+HX+"/";
 let first=0;const live=()=>CL.some(c=>c.connected),seen=()=>{const m=live()?"on":"off";if(m!=mode){mode=m;render()}};
 function publish(){clearTimeout(pt0);pt0=setTimeout(async()=>{if(!Object.keys(LW).length)return;const b=await seal(JSON.stringify(LW));CL.forEach(c=>c.connected&&c.publish(TP+DEV,b,{retain:true,qos:1}))},400)}
 function connect(){RE.forEach(u=>{try{const c=mqtt.connect(u,{clientId:"tortue_"+DEV+Math.random().toString(36).slice(2,8),reconnectPeriod:4000,connectTimeout:12000,keepalive:40,clean:true});CL.push(c);
