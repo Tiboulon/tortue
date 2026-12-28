@@ -1,5 +1,5 @@
 // Hors connexion, uniquement pour ce dossier. Réseau d'abord, copie du téléphone sinon.
-const V="tortue-837b16af",F=["./","contenu.bin","mqtt.min.js"];
+const V="tortue-f7ef6e9f",F=["./","contenu.bin","mqtt.min.js"];
 self.addEventListener("install",e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("tortue-")&&x!=V).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",e=>{const r=e.request,u=new URL(r.url);if(r.method!="GET"||!(u.origin==location.origin||/fonts\.(googleapis|gstatic)\.com$/.test(u.host)))return;

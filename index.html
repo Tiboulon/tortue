@@ -107,10 +107,10 @@ function merge(m){let ch=false;for(const p in m){const e=m[p];if(!okp(p)||!e||ty
 const RE=window.RELAIS||["wss://mqtt.eclipseprojects.io/mqtt","wss://broker.emqx.io:8084/mqtt","wss://broker.hivemq.com:8884/mqtt"],CL=[],HX=[...await sha((ESSAI?"essai:":"salon:")+K)].map(b=>b.toString(16).padStart(2,"0")).join("").slice(0,32),TP="tortue/"+HX+"/";
 let first=0,ntok=false,es,ntb=false;
 // seconde voie, en HTTPS simple : seuls les changements de ce téléphone y passent, chiffrés, par paquets de moins de 4 ko
-const NT=(window.NTFY||"https://ntfy.sh/")+"tortue"+HX,b64=u=>btoa(String.fromCharCode(...u)),u64=x=>Uint8Array.from(atob(x),c=>c.charCodeAt());
+const NT=(window.NTFY||"https://ntfy.sh/")+"tortue"+HX,b64=u=>btoa(String.fromCharCode(...u)),u64=x=>Uint8Array.from(atob(x.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt());
 async function post(){if(ntb)return;ntb=true;try{for(;;){const o=LS.get("out",{}),m={};let n=0;for(const p in o){if(!LW[p])continue;const z=enc.encode(JSON.stringify(LW[p])).length+p.length+8;if(n&&n+z>2700)break;m[p]=LW[p];n+=z;if(n>2700)break}
  const ks=Object.keys(m);if(!ks.length){LS.set("out",{});break}
- const x=await fetch(NT,{method:"POST",body:b64(await seal(JSON.stringify(m)))});if(!x.ok&&x.status!=413)throw 0;const q=LS.get("out",{});ks.forEach(p=>{if(LW[p].t==m[p].t)delete q[p]});LS.set("out",q);await new Promise(r=>setTimeout(r,700))}}catch{setTimeout(post,20000)}ntb=false}
+ const bd=b64(await seal(JSON.stringify(m))).replace(/\+/g,"-").replace(/\//g,"_");let x;try{x=await fetch(NT,{method:"POST",body:bd})}catch{x=await fetch(NT+"/publish?message="+bd,{cache:"no-store"})}if(!x.ok&&x.status!=413)throw 0;const q=LS.get("out",{});ks.forEach(p=>{if(LW[p].t==m[p].t)delete q[p]});LS.set("out",q);await new Promise(r=>setTimeout(r,700))}}catch{setTimeout(post,20000)}ntb=false}
 function listen(){try{es=new EventSource(NT+"/sse?since="+(LS.get("nts",0)||"12h"));es.onopen=()=>{ntok=true;first=first||Date.now();seen()};
  es.onmessage=async e=>{try{const d=JSON.parse(e.data);if(d.event&&d.event!="message")return;merge(JSON.parse(await open_(u64(d.message))));if(d.time)LS.set("nts",d.time-60)}catch{}};
  es.onerror=()=>{ntok=false;seen();if(es.readyState==2)setTimeout(listen,6000)}}catch{}}
